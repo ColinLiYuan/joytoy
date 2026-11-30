@@ -16,6 +16,8 @@ export interface BlogResponse {
     coverImage?: string;
     slug: string;
     topic?: string;
+    /** 不收录（前端输出 noindex,follow 且 sitemap 排除） */
+    noindex?: boolean;
 }
 
 export interface BlogListResponse {

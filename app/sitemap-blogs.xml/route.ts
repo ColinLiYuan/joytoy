@@ -8,8 +8,8 @@ export async function GET() {
 
     try {
         const response = await blogService.list(0, 1000);
-        blogs = response.content || [];
-        console.log(`Sitemap fetched ${blogs.length} blog posts`);
+        blogs = (response.content || []).filter((post: any) => !post.noindex);
+        console.log(`Sitemap fetched ${blogs.length} blog posts (noindex excluded)`);
     } catch (error) {
         console.error('Failed to fetch blog list for sitemap:', error);
     }

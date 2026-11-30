@@ -132,6 +132,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         alternates: {
             canonical: `${baseUrl}/blog/${blog.slug}`,
         },
+        // 不收录：<meta name="robots" content="noindex, follow">
+        robots: blog.noindex ? { index: false, follow: true } : undefined,
     };
 }
 
