@@ -11,6 +11,16 @@ const redirectMap: Record<string, string> = {
     '/toys/sex-toys/butt-plugs/medal-butt-plug-ht019': '/toys/sex-toys/butt-plugs/gem-remote-metal-plug',
     // the-pen 分类调整：wand-vibrators → g-spot-vibrators
     '/toys/female-sex-toys/wand-vibrators/the-pen': '/toys/female-sex-toys/g-spot-vibrators/the-pen',
+    // 博客改 slug 301（SEO 迁移）
+    '/blog/science-of-stamina-training-for-men': '/blog/stamina-training-edging-guide',
+    '/blog/couples-play-introducing-toys-guide': '/blog/couples-play-guide',
+    '/blog/battery-health-long-term-storage': '/blog/battery-care-charging-guide',
+    '/blog/ultimate-toy-care-guide': '/blog/ultimate-cleaning-routine-toy-care',
+    '/blog/decibel-test-quietest-vibrators': '/blog/quietest-vibrators-sound-engineering',
+    '/blog/art-of-discreet-pleasure': '/blog/discreet-storage-solutions-guide',
+    '/blog/best-male-masturbator-for-beginners': '/blog/male-masturbator-beginners-guide',
+    // 商品改 slug 301
+    '/toys/male-sex-toys/cock-rings/bond-textured-ring': '/toys/male-sex-toys/cock-rings/the-loop',
     // 分类 slug 升级为全路径（后端为准）：旧短链接跳转
     '/collections/new-arrivals': '/collections/all/new-arrivals',
     '/collections/best-sellers': '/collections/all/best-sellers',
