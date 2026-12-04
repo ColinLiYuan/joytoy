@@ -1,6 +1,7 @@
 // services/category-service.ts
 import { CategoryResponse, RootResponse } from '@/types/category';
 import { CATEGORIES_DATA } from '@/lib/constants/category-data';
+import axiosClient from '@/lib/axios-client';
 
 class CategoryService {
 
@@ -129,6 +130,23 @@ class CategoryService {
             return categories.find(cat => cat.slug === slug) || null;
         } catch (error) {
             console.error('Error finding category by slug:', error);
+            return null;
+        }
+    }
+
+    /**
+     * 分类详情（后端运行时，含分类页内容与 SEO 字段；全路径 slug 走 ?slug= 查询参数）。
+     * 失败返回 null，调用方回退本地常量数据。
+     */
+    async getDetailBySlug(slug: string): Promise<CategoryResponse | null> {
+        try {
+            const response = await axiosClient.get(`/api/V1/categories/detail?slug=${encodeURIComponent(slug)}`);
+            if (response.data?.success) {
+                return response.data.data || null;
+            }
+            return null;
+        } catch (error) {
+            console.error('❌ [CategoryService] getDetailBySlug error:', error);
             return null;
         }
     }

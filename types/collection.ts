@@ -22,6 +22,19 @@ export interface CollectionResponse {
     productCount: number;
     createdAt?: string;
     updatedAt?: string;
+    /** 集合页内容与 SEO（2026-12-05，与分类同规格） */
+    seoTitle?: string | null;
+    seoDescription?: string | null;
+    h1?: string | null;
+    introHtml?: string | null;
+    buyingGuideHtml?: string | null;
+    faq?: string | null;
+    relatedBlogSlugs?: string | null;
+    relatedCategorySlugs?: string | null;
+    featuredProductSlugs?: string | null;
+    sortRule?: string | null;
+    robots?: string | null;
+    ogImage?: string | null;
 }
 
 /** 集合落地页详情（CollectionDetailResponse）：元数据 + 商品分页（按 product_ids 顺序） */

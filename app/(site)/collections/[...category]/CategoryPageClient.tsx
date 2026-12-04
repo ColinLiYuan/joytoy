@@ -25,6 +25,16 @@ interface CategoryPageInitialData {
     parentCategory: RootResponse | null;
     urlSegments: string[];
     fullSlug: string;
+    /** 页面 H1（分类配置 h1，空回退 name） */
+    pageH1?: string;
+    /** 列表上方介绍（HTML） */
+    introHtml?: string;
+    /** 列表下方购买指南（HTML） */
+    buyingGuideHtml?: string;
+    /** 服务端已渲染分类 FAQ（客户端旧 FAQSection 不再渲染） */
+    hasCustomFaq?: boolean;
+    /** 分类配置的默认排序（sort_rule 映射） */
+    defaultSort?: { sortBy: string; sortDirection: string };
 }
 
 function parsePriceRange(priceRangeParam: string | string[] | undefined): [number, number] | null {
@@ -76,17 +86,25 @@ export default function CategoryPageClient({ initialData }: { initialData: Categ
 
             const params = new URLSearchParams(window.location.search);
             const page = parseInt(params.get('page') || '0');
-            const sortParam = params.get('sort') || 'newest';
+            const sortParam = params.get('sort');
             const priceRangeParam = params.get('priceRange');
             const priceRange = priceRangeParam ? parsePriceRange(priceRangeParam) : undefined;
+
+            // 无显式排序参数时用分类配置的 sort_rule；显式价格排序优先
+            const sortBy = sortParam === 'price-low' || sortParam === 'price-high'
+                ? 'currentPrice'
+                : (initialData.defaultSort?.sortBy || 'createdAt');
+            const sortDirection = sortParam === 'price-low'
+                ? 'ASC'
+                : (sortParam === 'price-high' ? 'DESC' : (initialData.defaultSort?.sortDirection || 'DESC'));
 
             const filters = {
                 priceRange,
                 colors: params.get('colors') ? params.get('colors')!.split(',') : [],
                 features: params.get('features') ? params.get('features')!.split(',') : [],
                 materials: params.get('materials') ? params.get('materials')!.split(',') : [],
-                sortBy: (sortParam === 'price-low' ? 'currentPrice' : sortParam === 'price-high' ? 'currentPrice' : 'createdAt') as string,
-                sortDirection: (sortParam === 'price-low' ? 'ASC' : 'DESC') as string,
+                sortBy: sortBy as string,
+                sortDirection: sortDirection as string,
             };
 
             const [productsResult, colorsResult, featuresResult, materialsResult] = await Promise.allSettled([
@@ -117,7 +135,7 @@ export default function CategoryPageClient({ initialData }: { initialData: Categ
         } finally {
             setLoading(false);
         }
-    }, [initialData.fullSlug]);
+    }, [initialData.fullSlug, initialData.defaultSort]);
 
     // Fetch on searchParams change. On initial mount, skip if server provided products;
     // otherwise re-fetch (covers the case where server-side auth wasn't available).
@@ -177,12 +195,20 @@ export default function CategoryPageClient({ initialData }: { initialData: Categ
             </div>
 
             <CollectionHero
-                title={currentCategory?.name || 'Collection'}
+                title={initialData.pageH1 || currentCategory?.name || 'Collection'}
                 description={(currentCategory as any)?.description}
                 imagePath={(currentCategory as any)?.image}
             />
 
             <div className="container mx-auto px-4 sm:px-6 max-w-7xl pb-16">
+                {/* 列表上方介绍（分类配置 intro_html） */}
+                {initialData.introHtml && (
+                    <div
+                        className="max-w-3xl mx-auto prose prose-sm text-gray-600 leading-relaxed mb-10"
+                        dangerouslySetInnerHTML={{ __html: initialData.introHtml }}
+                    />
+                )}
+
                 <div className="flex flex-col w-full">
                     <main className="flex-1 min-w-0 w-full">
                         {loading && productsData.content.length === 0 ? (
@@ -206,13 +232,24 @@ export default function CategoryPageClient({ initialData }: { initialData: Categ
                         )}
                     </main>
                 </div>
+
+                {/* 列表下方购买指南（分类配置 buying_guide_html） */}
+                {initialData.buyingGuideHtml && (
+                    <div
+                        className="max-w-3xl mx-auto prose prose-sm text-gray-600 leading-relaxed mt-12"
+                        dangerouslySetInnerHTML={{ __html: initialData.buyingGuideHtml }}
+                    />
+                )}
             </div>
 
-            <div className="container mx-auto px-4 sm:px-6">
-                <div className="border-t border-gray-100 pt-16 pb-24 max-w-3xl mx-auto">
-                    <FAQSection tag={faqTag} />
+            {/* FAQ：服务端已按分类配置渲染时，客户端不再渲染本地 FAQ */}
+            {!initialData.hasCustomFaq && (
+                <div className="container mx-auto px-4 sm:px-6">
+                    <div className="border-t border-gray-100 pt-16 pb-24 max-w-3xl mx-auto">
+                        <FAQSection tag={faqTag} />
+                    </div>
                 </div>
-            </div>
+            )}
         </section>
     );
 }

@@ -8,6 +8,9 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { collectionService } from '@/services/collectionService';
+import { productService } from '@/services/productService';
+import { blogService } from '@/services/blogService';
+import { categoryService } from '@/services/categoryService';
 import CategoryLanding from '@/components/category/category-landing';
 import CollectionPageClient from '@/components/collection/collection-page-client';
 import { isHiddenCategory } from '@/lib/constants/hidden-categories';
@@ -30,11 +33,17 @@ export async function generateMetadata({
     // 隐藏分类（realistic / torso）的集合页或分类回退页都不让 Google 收录
     const hiddenRobots = isHiddenCategory([slug]) ? { robots: { index: false } } : {};
     if (collection) {
+        const noIndex = hiddenRobots.robots?.index === false
+            || collection.robots === 'noindex'
+            || (collection.products?.totalElements ?? collection.products?.content?.length ?? 0) === 0;
         return {
-            title: collection.metaTitle || collection.name,
-            description: collection.metaDescription || collection.description || undefined,
+            // <title> = seo_title || metaTitle || name
+            title: collection.seoTitle || collection.metaTitle || collection.name,
+            // description = seo_description（空回退 metaDescription/description）
+            description: collection.seoDescription || collection.metaDescription || collection.description || undefined,
             alternates: { canonical: `/collections/${slug}` },
-            ...hiddenRobots,
+            robots: noIndex ? { index: false } : undefined,
+            openGraph: collection.ogImage ? { images: [collection.ogImage] } : undefined,
         };
     }
     // 回退分类：沿用旧 [...category] 行为，canonical 指向分类页本身（避免继承全局 canonical 指向首页）
@@ -56,6 +65,83 @@ export default async function CollectionLandingPage({
     if (collection) {
         const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mythtoy.com';
         const canonicalUrl = `${baseUrl}/collections/${slug}`;
+
+        // 置顶商品（featured_product_slugs → 前置到第 0 页）
+        if (collection.featuredProductSlugs) {
+            try {
+                const slugs: string[] = JSON.parse(collection.featuredProductSlugs);
+                if (Array.isArray(slugs) && slugs.length > 0) {
+                    const results = await Promise.allSettled(
+                        slugs.slice(0, 6).map(s => productService.getProductBySlug(s))
+                    );
+                    const pinned = results
+                        .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
+                        .map(r => r.value)
+                        .filter((p: any) => p && p.id);
+                    if (pinned.length > 0) {
+                        const pinnedIds = new Set(pinned.map((p: any) => p.id));
+                        collection.products.content = [
+                            ...pinned,
+                            ...collection.products.content.filter((p: any) => !pinnedIds.has(p.id))
+                        ];
+                    }
+                }
+            } catch { /* 非法 JSON 忽略 */ }
+        }
+
+        // FAQ：集合配置 [{q,a}]
+        interface FaqItem { q: string; a: string; }
+        let faqItems: FaqItem[] = [];
+        if (collection.faq) {
+            try {
+                const parsed = JSON.parse(collection.faq);
+                if (Array.isArray(parsed)) {
+                    faqItems = parsed
+                        .filter((x: any) => x && typeof x.q === 'string' && typeof x.a === 'string')
+                        .map((x: any) => ({ q: x.q, a: x.a }));
+                }
+            } catch { /* 非法 JSON 忽略 */ }
+        }
+
+        // 关联博客（锚文本用存好的 anchor）
+        interface BlogAnchor { slug: string; anchor?: string; }
+        let blogAnchors: BlogAnchor[] = [];
+        if (collection.relatedBlogSlugs) {
+            try {
+                const parsed = JSON.parse(collection.relatedBlogSlugs);
+                if (Array.isArray(parsed)) {
+                    blogAnchors = parsed
+                        .filter((x: any) => x && typeof x.slug === 'string')
+                        .map((x: any) => ({ slug: x.slug, anchor: typeof x.anchor === 'string' ? x.anchor : undefined }));
+                }
+            } catch { /* 非法 JSON 忽略 */ }
+        }
+        const anchorBySlug = new Map(blogAnchors.map(a => [a.slug, a.anchor]));
+        let relatedGuides: any[] = [];
+        if (blogAnchors.length > 0) {
+            const blogResults = await Promise.allSettled(
+                blogAnchors.slice(0, 3).map(a => blogService.getBySlug(a.slug))
+            );
+            relatedGuides = blogResults
+                .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
+                .map(r => r.value)
+                .filter(g => g?.slug);
+        }
+
+        // 关联分类（解析名称用）
+        let relatedCategories: { slug: string; name: string }[] = [];
+        if (collection.relatedCategorySlugs) {
+            try {
+                const slugs: string[] = JSON.parse(collection.relatedCategorySlugs);
+                if (Array.isArray(slugs) && slugs.length > 0) {
+                    const all = await categoryService.getCategories();
+                    relatedCategories = slugs
+                        .map(s => all.find(c => c.slug === s))
+                        .filter((c): c is NonNullable<typeof c> => !!c)
+                        .map(c => ({ slug: c.slug, name: c.name }));
+                }
+            } catch { /* 非法 JSON 忽略 */ }
+        }
 
         const productSchemas = collection.products.content.slice(0, 20).map((product: any, index: number) => ({
             "@type": "ListItem",
@@ -96,6 +182,15 @@ export default async function CollectionLandingPage({
                     "itemListOrder": "https://schema.org/ItemListOrderAscending",
                     "numberOfItems": collection.products.content.length,
                     "itemListElement": productSchemas
+                }] : []),
+                ...(faqItems.length > 0 ? [{
+                    "@type": "FAQPage",
+                    "@id": `${canonicalUrl}#faq`,
+                    "mainEntity": faqItems.map((f) => ({
+                        "@type": "Question",
+                        "name": f.q,
+                        "acceptedAnswer": { "@type": "Answer", "text": f.a }
+                    }))
                 }] : [])
             ]
         };
@@ -104,14 +199,23 @@ export default async function CollectionLandingPage({
             <>
                 <script
                     type="application/ld+json"
-                    dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionPageSchema) }}
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionPageSchema, (_k, v) => (v === null ? undefined : v)) }}
                 />
                 <Suspense fallback={
                     <div className="min-h-[400px] flex justify-center items-center">
                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black"></div>
                     </div>
                 }>
-                    <CollectionPageClient initialCollection={collection} />
+                    <CollectionPageClient
+                        initialCollection={collection}
+                        pageH1={collection.h1 || collection.name}
+                        introHtml={collection.introHtml || ''}
+                        buyingGuideHtml={collection.buyingGuideHtml || ''}
+                        faqItems={faqItems}
+                        relatedGuides={relatedGuides}
+                        guideAnchorTexts={relatedGuides.map((g: any) => anchorBySlug.get(g.slug) || g.title || g.slug)}
+                        relatedCategories={relatedCategories}
+                    />
                 </Suspense>
             </>
         );

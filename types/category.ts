@@ -13,6 +13,19 @@ export interface CategoryResponse {
     changefreq?: string;
     lastModified?: string;
     categories?: CategoryResponse[];
+    /** 分类页内容与 SEO（2026-12-05） */
+    seoTitle?: string;
+    seoDescription?: string;
+    h1?: string;
+    introHtml?: string;
+    buyingGuideHtml?: string;
+    faq?: string;
+    relatedBlogSlugs?: string;
+    relatedCategorySlugs?: string;
+    featuredProductSlugs?: string;
+    sortRule?: string;
+    robots?: string;
+    ogImage?: string;
 }
 
 export interface RootResponse {
@@ -43,6 +56,19 @@ export interface CategoryItem {
     changefreq: string;
     root?: string;
     categories?: CategoryItem[];
+    /** 分类页内容与 SEO（2026-12-05；运行时经 GET /api/V1/categories/detail 获取） */
+    seoTitle?: string;
+    seoDescription?: string;
+    h1?: string;
+    introHtml?: string;
+    buyingGuideHtml?: string;
+    faq?: string;
+    relatedBlogSlugs?: string;
+    relatedCategorySlugs?: string;
+    featuredProductSlugs?: string;
+    sortRule?: string;
+    robots?: string;
+    ogImage?: string;
 }
 
 export interface CategoriesData {

@@ -282,10 +282,10 @@ export default async function ProductDetail({ params }: PageProps) {
 
     return (
         <div className="min-h-screen bg-white">
-            {/* 🔥 插入 JSON-LD */}
+            {/* 🔥 插入 JSON-LD（剔除 null 值，修复解析失败的 null JSON-LD） */}
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd, (_k, v) => (v === null ? undefined : v)) }}
             />
 
             <div className="container mx-auto px-4 sm:px-6 max-w-7xl py-8">
