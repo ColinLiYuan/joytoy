@@ -13,6 +13,8 @@ interface GalleryItem {
     alt?: string;
     type?: 'image' | 'video';
     poster?: string;
+    /** 撑满显示（object-cover） */
+    isFull?: boolean;
 }
 
 interface ProductGalleryProps {
@@ -40,7 +42,8 @@ export default function ProductGallery({ images, productTitle, badges }: Product
         return images.map((image, index) => ({
             ...image,
             type: (image.type || 'image').toLowerCase() as 'image' | 'video', // 统一转小写
-            isFull: image.url.toLowerCase().includes('-full'),
+            // 撑满显示：字段优先（admin 勾选），文件名 '-full' 的老图兜底
+            isFull: image.isFull === true || image.url.toLowerCase().includes('-full'),
             alt: image.alt || `${productTitle} - Image ${index + 1}`
         }));
     }, [images, productTitle]);

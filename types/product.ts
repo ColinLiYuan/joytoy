@@ -14,13 +14,19 @@ export interface ProductResponse {
     minOrder: string;
     description: string;
     image: string;
+    /** 主图撑满显示（object-cover；false = 白底融合） */
+    imageFull?: boolean;
     /** 第二主图（悬停图）：卡片 hover 交叉淡入显示，可空 */
     image2?: string;
+    /** 悬停图撑满显示 */
+    image2Full?: boolean;
     galleries?: Array<{
         url: string;
         alt?: string;
         type?: 'image' | 'video';
         poster?: string;
+        /** 撑满显示（object-cover） */
+        isFull?: boolean;
     }>;
     // 更新规格类型
     specifications?: Array<{

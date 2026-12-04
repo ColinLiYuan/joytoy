@@ -36,9 +36,9 @@ export default function ProductCard({ product, onWishlistUpdate }: ProductCardPr
     const mainImage = useMemo(() => getProductImageUrl('', product.image), [product.image]);
     const hoverImage = useMemo(() => (product.image2 ? getProductImageUrl('', product.image2) : null), [product.image2]);
 
-    // 判断是否为白底图片（文件名包含 'full' 表示彩色底，需要撑满显示）
-    const isFullBackgroundImage = product.image?.toLowerCase().includes('full');
-    const isFullHoverImage = product.image2?.toLowerCase().includes('full');
+    // 撑满显示：字段优先（admin 勾选），文件名含 'full' 的老图兜底
+    const isFullBackgroundImage = product.imageFull === true || product.image?.toLowerCase().includes('full') || false;
+    const isFullHoverImage = product.image2Full === true || product.image2?.toLowerCase().includes('full') || false;
 
     const getAvailableStock = useCallback((sku: ProductSku | null | undefined): number => {
         if (!sku) return 0;
