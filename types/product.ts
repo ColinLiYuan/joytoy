@@ -35,6 +35,8 @@ export interface ProductResponse {
     }>;
     boxContents?: string;
     highlightData?: string;
+    /** 详情内容区块（按 sortOrder 渲染；旧 highlightData/boxContents 兜底） */
+    contentBlocks?: ContentBlock[];
     features?: string[];
     favorited?: boolean;
     color?: string;
@@ -85,4 +87,15 @@ export interface HighlightData {
     image: string;
     imageBox: string;
     imageTail: string;
+}
+
+/** 产品详情内容区块（product_content_block） */
+export interface ContentBlock {
+    type: 'HIGHLIGHT' | 'BOX_CONTENTS' | string;
+    title?: string;
+    body?: string;
+    /** HIGHLIGHT 约定 [主图, box图, tail图] */
+    images?: string[];
+    extra?: string;
+    sortOrder?: number;
 }

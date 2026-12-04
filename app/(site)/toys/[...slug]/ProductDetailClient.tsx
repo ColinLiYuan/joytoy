@@ -286,18 +286,37 @@ export default function ProductDetailClient({
         return `/manuals/${slug}-guide.pdf`;
     }, [product.title]);
 
+    // 内容区块优先（HIGHLIGHT/BOX_CONTENTS），旧 highlightData/boxContents JSON 兜底
     const highlightData: HighlightData | null = useMemo(() => {
+        const block = product.contentBlocks?.find(b => b.type === 'HIGHLIGHT');
+        if (block) {
+            const images = block.images || [];
+            if (block.title || block.body || images.length > 0) {
+                return {
+                    title: block.title || '',
+                    body: block.body || '',
+                    image: images[0] || '',
+                    imageBox: images[1] || '',
+                    imageTail: images[2] || '',
+                };
+            }
+            return null;
+        }
         if (!product.highlightData) return null;
         try { return JSON.parse(product.highlightData); } catch (e) { return null; }
-    }, [product.highlightData]);
+    }, [product.contentBlocks, product.highlightData]);
 
     const boxContents: string[] = useMemo(() => {
+        const block = product.contentBlocks?.find(b => b.type === 'BOX_CONTENTS');
+        if (block?.body) {
+            return block.body.split('\n').map(s => s.trim()).filter(Boolean);
+        }
         if (!product.boxContents) return [];
         try {
             const parsed = JSON.parse(product.boxContents);
             return Array.isArray(parsed) ? parsed : [];
         } catch (e) { return []; }
-    }, [product.boxContents]);
+    }, [product.contentBlocks, product.boxContents]);
 
     useEffect(() => {
         if (product.productSkus && product.productSkus.length > 0) {
