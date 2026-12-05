@@ -241,7 +241,8 @@ export default async function ProductDetail({ params }: PageProps) {
         }
 
         // 无产品相册时回退：默认颜色 SKU 的图（默认色无图则取第一个有图的 SKU）
-        const defaultColor = product.colors?.[0];
+        // 默认颜色 = 排序后第一个 SKU 的颜色（SKU 按 sortOrder 返回；colors 数组顺序与 SKU 排序无关）
+        const defaultColor = product.productSkus?.[0]?.color || product.colors?.[0];
         const skus = product.productSkus || [];
         const targetSku = skus.find(s => s.color === defaultColor && (s.images?.length || 0) > 0)
             || skus.find(s => (s.images?.length || 0) > 0);
@@ -262,7 +263,8 @@ export default async function ProductDetail({ params }: PageProps) {
     const specifications = Array.isArray(product.specifications) ? product.specifications : [];
     const features = Array.isArray(product.features) ? product.features : [];
     const description = product.description || '';
-    const defaultColor = product.colors?.[0] || null;
+    // 默认颜色 = 排序后第一个 SKU 的颜色（与颜色选择器顺序一致）
+    const defaultColor = product.productSkus?.[0]?.color || product.colors?.[0] || null;
 
     // Fetch related blog guides based on product category
     const slugArray = Array.isArray(resolvedParams.slug) ? resolvedParams.slug : [resolvedParams.slug];
