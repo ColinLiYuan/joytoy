@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "prebuild": "node scripts/generate-category-data.mjs",
+    "prebuild": "node scripts/generate-category-data.mjs && node scripts/generate-color-map.mjs",
     "build": "next build",
     "sitemap": "next-sitemap",
     "start": "next start",

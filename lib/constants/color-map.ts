@@ -1,8 +1,10 @@
 // lib/constants/color-map.ts
 import { COLOR_SYSTEM } from './color-config';
+import { GENERATED_COLORS } from './color-map-generated';
 
 // ✅ 1. 动态生成扁平化的 colorMap 对象，以兼容旧代码
 // 结构: { 'red': '#FF0000', 'crimson': '#DC143C', ... }
+// 优先级：后端颜色字典（构建时生成）> 本地 COLOR_SYSTEM 兜底
 export const colorMap: { [key: string]: string } = {};
 
 // 遍历新的配置系统，填充 map
@@ -19,6 +21,9 @@ Object.values(COLOR_SYSTEM).forEach(group => {
         colorMap[groupKey] = group.hex;
     }
 });
+
+// 后端颜色字典覆盖本地配置（admin「字典管理」维护：label 英文名 / value hex）
+Object.assign(colorMap, GENERATED_COLORS);
 
 // ✅ 2. 辅助函数：获取映射后的颜色值 (推荐使用这个，而不是直接查对象)
 export function getMappedColor(color: string): string {
