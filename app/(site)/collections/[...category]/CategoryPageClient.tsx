@@ -27,6 +27,8 @@ interface CategoryPageInitialData {
     fullSlug: string;
     /** 页面 H1（分类配置 h1，空回退 name） */
     pageH1?: string;
+    /** Hero 副标题（= seoDescription，空回退本地描述） */
+    heroDescription?: string;
     /** 列表上方介绍（HTML） */
     introHtml?: string;
     /** 列表下方购买指南（HTML） */
@@ -196,19 +198,21 @@ export default function CategoryPageClient({ initialData }: { initialData: Categ
 
             <CollectionHero
                 title={initialData.pageH1 || currentCategory?.name || 'Collection'}
-                description={(currentCategory as any)?.description}
+                description={initialData.heroDescription || (currentCategory as any)?.description || undefined}
                 imagePath={(currentCategory as any)?.image}
             />
 
-            <div className="container mx-auto px-4 sm:px-6 max-w-7xl pb-16">
-                {/* 列表上方介绍（分类配置 intro_html） */}
-                {initialData.introHtml && (
+            {/* 列表上方介绍（分类配置 intro_html；左边距与 hero 文字对齐） */}
+            {initialData.introHtml && (
+                <div className="px-4 md:px-16 mt-10">
                     <div
-                        className="max-w-3xl mx-auto prose prose-sm text-gray-600 leading-relaxed mb-10"
+                        className="prose-content mx-auto md:mx-0 text-gray-600"
                         dangerouslySetInnerHTML={{ __html: initialData.introHtml }}
                     />
-                )}
+                </div>
+            )}
 
+            <div className="container mx-auto px-4 sm:px-6 max-w-7xl pb-16">
                 <div className="flex flex-col w-full">
                     <main className="flex-1 min-w-0 w-full">
                         {loading && productsData.content.length === 0 ? (
@@ -232,15 +236,17 @@ export default function CategoryPageClient({ initialData }: { initialData: Categ
                         )}
                     </main>
                 </div>
+            </div>
 
-                {/* 列表下方购买指南（分类配置 buying_guide_html） */}
-                {initialData.buyingGuideHtml && (
+            {/* 列表下方购买指南（分类配置 buying_guide_html；左边距与 hero 文字对齐） */}
+            {initialData.buyingGuideHtml && (
+                <div className="px-4 md:px-16 mt-12">
                     <div
-                        className="max-w-3xl mx-auto prose prose-sm text-gray-600 leading-relaxed mt-12"
+                        className="prose-content mx-auto md:mx-0 text-gray-600"
                         dangerouslySetInnerHTML={{ __html: initialData.buyingGuideHtml }}
                     />
-                )}
-            </div>
+                </div>
+            )}
 
             {/* FAQ：服务端已按分类配置渲染时，客户端不再渲染本地 FAQ */}
             {!initialData.hasCustomFaq && (

@@ -46,11 +46,41 @@ export async function generateMetadata({
             openGraph: collection.ogImage ? { images: [collection.ogImage] } : undefined,
         };
     }
-    // 回退分类：沿用旧 [...category] 行为，canonical 指向分类页本身（避免继承全局 canonical 指向首页）
+    // 回退分类（查无集合 = 分类 URL）：与集合模板同规则读 seoTitle/seoDescription，
+    // 标题不拼品牌；canonical 指向分类页本身（避免继承全局 canonical 指向首页）
+    const detail = await categoryService.getDetailBySlug(slug);
+    let localName = titleFromSlug(slug);
+    try {
+        const all = await categoryService.getCategories();
+        const found = all.find(c => c.slug === slug);
+        if (found) localName = found.name || localName;
+    } catch { /* 本地常量兜底失败不拦 */ }
+    const name = detail?.name || localName;
+
+    let productCount = -1;
+    try {
+        const page = await productService.getProductsByCategory(slug, 0, 1, {
+            priceRange: undefined,
+            colors: [] as string[],
+            features: [] as string[],
+            materials: [] as string[],
+            sortBy: 'createdAt' as const,
+            sortDirection: 'DESC' as const,
+        });
+        productCount = (page as any)?.totalElements ?? (page as any)?.content?.length ?? 0;
+    } catch { /* 统计失败不拦 noindex 判断 */ }
+
+    const noIndex = hiddenRobots.robots?.index === false
+        || detail?.robots === 'noindex'
+        || productCount === 0;
+
     return {
-        title: titleFromSlug(slug),
+        // <title> = seo_title || name（不拼品牌）
+        title: detail?.seoTitle || name,
+        description: detail?.seoDescription || undefined,
         alternates: { canonical: `/collections/${slug}` },
-        ...hiddenRobots,
+        robots: noIndex ? { index: false } : undefined,
+        openGraph: detail?.ogImage ? { images: [detail.ogImage] } : undefined,
     };
 }
 

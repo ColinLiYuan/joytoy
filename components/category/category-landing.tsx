@@ -318,6 +318,8 @@ export default async function CategoryLanding({ urlSegments }: { urlSegments: st
                         urlSegments,
                         fullSlug,
                         pageH1,
+                        // Hero 副标题 = seoDescription（空回退本地描述）
+                        heroDescription: detail?.seoDescription || categoryDescription,
                         introHtml: detail?.introHtml || '',
                         buyingGuideHtml: detail?.buyingGuideHtml || '',
                         hasCustomFaq: faqItems.length > 0,

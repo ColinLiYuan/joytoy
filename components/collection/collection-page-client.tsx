@@ -117,19 +117,21 @@ export default function CollectionPageClient({
 
             <CollectionHero
                 title={pageH1 || initialCollection.name}
-                description={initialCollection.description || undefined}
+                description={initialCollection.seoDescription || initialCollection.description || undefined}
                 imagePath={initialCollection.image || undefined}
             />
 
-            <div className="container mx-auto px-4 sm:px-6 max-w-7xl pb-16">
-                {/* 列表上方介绍（intro_html） */}
-                {introHtml && (
+            {/* 列表上方介绍（intro_html；左边距与 hero 文字对齐） */}
+            {introHtml && (
+                <div className="px-4 md:px-16 mt-10">
                     <div
-                        className="max-w-3xl mx-auto prose prose-sm text-gray-600 leading-relaxed mb-10"
+                        className="prose-content mx-auto md:mx-0 text-gray-600"
                         dangerouslySetInnerHTML={{ __html: introHtml }}
                     />
-                )}
+                </div>
+            )}
 
+            <div className="container mx-auto px-4 sm:px-6 max-w-7xl pb-16">
                 {loading && productsData.content.length === 0 ? (
                     <div className="min-h-[400px] flex justify-center items-center">
                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black"></div>
@@ -149,15 +151,17 @@ export default function CollectionPageClient({
                         No products in this collection yet.
                     </div>
                 )}
+            </div>
 
-                {/* 列表下方购买指南（buying_guide_html） */}
-                {buyingGuideHtml && (
+            {/* 列表下方购买指南（buying_guide_html；左边距与 hero 文字对齐） */}
+            {buyingGuideHtml && (
+                <div className="px-4 md:px-16 mt-12">
                     <div
-                        className="max-w-3xl mx-auto prose prose-sm text-gray-600 leading-relaxed mt-12"
+                        className="prose-content mx-auto md:mx-0 text-gray-600"
                         dangerouslySetInnerHTML={{ __html: buyingGuideHtml }}
                     />
-                )}
-            </div>
+                </div>
+            )}
 
             {/* FAQ（可见 + FAQPage schema 已由服务端输出） */}
             {faqItems && faqItems.length > 0 && (
