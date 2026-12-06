@@ -239,7 +239,8 @@ export default function ProductDetailClient({
                 url: getProductImageUrl('', i.url),
                 alt: i.alt || product.title,
                 type: 'image' as const,
-                poster: ''
+                poster: '',
+                isFull: i.isFull
             }));
         if (skuImages.length === 0) return galleryItems;
         const seen = new Set(skuImages.map(i => i.url));

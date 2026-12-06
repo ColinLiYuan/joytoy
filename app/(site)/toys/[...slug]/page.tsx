@@ -227,16 +227,17 @@ export default async function ProductDetail({ params }: PageProps) {
     };
 
     // ... 这一块处理 galleryImages 的逻辑保持不变 ...
-    const getGalleryItems = (): Array<{ url: string; alt: string; type: 'image' | 'video'; poster: string }> => {
+    const getGalleryItems = (): Array<{ url: string; alt: string; type: 'image' | 'video'; poster: string; isFull?: boolean }> => {
         if (!product) return [];
-        
+
         // 直接使用 galleries 作为相册，不再单独添加主图
         if (product.galleries && product.galleries.length > 0) {
             return product.galleries.map(gallery => ({
                 url: getProductImageUrl(undefined, gallery.url),
                 alt: gallery.alt || product.title,
                 type: (gallery.type as 'image' | 'video') || 'image',
-                poster: getProductImageUrl(undefined, gallery.poster)
+                poster: getProductImageUrl(undefined, gallery.poster),
+                isFull: gallery.isFull
             }));
         }
 
@@ -251,7 +252,8 @@ export default async function ProductDetail({ params }: PageProps) {
                 url: getProductImageUrl(undefined, img.url),
                 alt: img.alt || product.title,
                 type: 'image' as const,
-                poster: ''
+                poster: '',
+                isFull: img.isFull
             }));
         }
 

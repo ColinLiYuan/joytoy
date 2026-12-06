@@ -78,6 +78,8 @@ export interface ProductSku {
         url: string;
         alt?: string;
         displayOrder?: number;
+        /** 撑满显示（object-cover；false = 白底融合） */
+        isFull?: boolean;
     }>;
 }
 
