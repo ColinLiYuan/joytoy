@@ -2,6 +2,7 @@
 'use server';
 
 import { Resend } from 'resend';
+import { getSiteEmailConfig } from '@/lib/site-email-config';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -16,9 +17,10 @@ export async function joinWaitlist(formData: FormData) {
 
     try {
         // 1. 发送通知给 Support 团队 (告知有人在等待这个产品)
+        const cfg = await getSiteEmailConfig();
         await resend.emails.send({
             from: 'MythToy System <system@mythtoy.com>',
-            to: 'support@mythtoy.com',
+            to: cfg.waitlistTo,
             subject: `[Waitlist] New Request for ${productTitle}`,
             html: `
                 <h2>New Waitlist Request</h2>

@@ -6,6 +6,7 @@ import nodemailer from 'nodemailer';
 import { cookies } from 'next/headers';
 import { fetchWithAuth } from '@/lib/server-token-utils';
 import { SITE_HEADERS } from '@/lib/api-config';
+import { getSiteEmailConfig } from '@/lib/site-email-config';
 
 const GUEST_EMAIL_COOKIE = 'guestEmail';
 const GUEST_EMAIL_MAX_AGE = 60 * 60 * 24 * 30; // 30天，与购物车 sessionId cookie 一致
@@ -37,9 +38,10 @@ export async function sendContactEmail(formData: FormData) {
     }
 
     try {
+        const cfg = await getSiteEmailConfig();
         const sendToAdmin = transporter.sendMail({
             from: '"MythToy System" <system@mythtoy.com>',
-            to: 'support@mythtoy.com',
+            to: cfg.contactTo,
             replyTo: email,
             subject: `[New Inquiry] ${subject}`,
             html: `
@@ -104,9 +106,10 @@ export async function submitPioneerApplication(formData: FormData) {
     }
 
     try {
+        const cfg = await getSiteEmailConfig();
         await resend.emails.send({
             from: 'MythToy System <system@mythtoy.com>',
-            to: 'support@mythtoy.com',
+            to: cfg.pioneerTo,
             subject: `[New Beta Applicant] ${name} from ${country}`,
             html: `
                 <h2>New Pioneer Program Application</h2>
@@ -199,9 +202,10 @@ export async function subscribeToNewsletter(formData: FormData, source: string =
             }
         }
 
+        const cfg = await getSiteEmailConfig();
         await transporter.sendMail({
             from: '"MythToy System" <system@mythtoy.com>',
-            to: "support@mythtoy.com",
+            to: cfg.newsletterNotifyTo,
             subject: `[New Subscriber] ${email}`,
             text: `New sub: ${email}`,
             html: `<b>New user subscribed:</b> ${email}`,
@@ -254,9 +258,10 @@ export async function submitWholesaleForm(formData: FormData) {
     const fullPhone = countryCode && phone ? `${countryCode} ${phone}` : (phone || 'N/A');
 
     try {
+        const cfg = await getSiteEmailConfig();
         const sendToAdmin = transporter.sendMail({
             from: '"MythToy System" <system@mythtoy.com>',
-            to: 'wholesale@mythtoy.com',
+            to: cfg.wholesaleTo,
             replyTo: email,
             subject: `[Wholesale Inquiry] ${businessName || contactName} - ${businessType}`,
             html: `
