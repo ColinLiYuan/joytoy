@@ -4,16 +4,18 @@ import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 
 /**
- * 页面访问埋点（本地缓冲 + 批量上报，降低 Vercel 函数调用）：
- * - 每次浏览写入 localStorage 队列（不立即发请求）
- * - 队列攒满 100 条 → 一次 POST 批量上报
- * - 队列里有超过 10 分钟的旧数据 → 定时兜底上报（低流量不滞留）
- * - 页面关闭（pagehide）→ fetch keepalive 把剩余发掉，尽量不丢
+ * 页面访问埋点（本地缓冲 + 满 100 条批量上报，降低 Vercel 函数调用）：
+ * - 每次浏览写入 localStorage 队列，不立即发请求
+ * - 队列攒满 100 条才发送（无时间触发）
+ * - 发送失败自动重试，最多 3 次（10s / 60s 间隔）
+ * - 3 次都失败：整批丢到历史存档（pvArchive），不再发送
  */
 const QUEUE_KEY = 'pvQueue'
+const ATTEMPTS_KEY = 'pvAttempts'
+const ARCHIVE_KEY = 'pvArchive'
 const FLUSH_THRESHOLD = 100
 const MAX_QUEUE = 200
-const OLD_DATA_MS = 10 * 60 * 1000
+const MAX_ARCHIVE = 500
 
 interface PvItem {
     page: string
@@ -45,34 +47,81 @@ function readQueue(): PvItem[] {
 function writeQueue(items: PvItem[]) {
     try {
         localStorage.setItem(QUEUE_KEY, JSON.stringify(items.slice(0, MAX_QUEUE)))
-    } catch { /* 存储失败静默 */ }
+    } catch { /* 静默 */ }
 }
 
+function readAttempts(): number {
+    try {
+        const n = parseInt(localStorage.getItem(ATTEMPTS_KEY) || '0', 10)
+        return Number.isFinite(n) ? n : 0
+    } catch {
+        return 0
+    }
+}
+
+function writeAttempts(n: number) {
+    try {
+        localStorage.setItem(ATTEMPTS_KEY, String(n))
+    } catch { /* 静默 */ }
+}
+
+/** 3 次失败 → 丢历史存档 */
+function archive(items: PvItem[]) {
+    try {
+        const raw = localStorage.getItem(ARCHIVE_KEY)
+        const arr = raw ? JSON.parse(raw) : []
+        const merged = Array.isArray(arr) ? [...arr, ...items] : [...items]
+        localStorage.setItem(ARCHIVE_KEY, JSON.stringify(merged.slice(-MAX_ARCHIVE)))
+    } catch { /* 静默 */ }
+}
+
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+let flushing = false
+
 async function flushQueue() {
+    if (flushing) return
     const items = readQueue()
-    if (items.length === 0) return
+    if (items.length < FLUSH_THRESHOLD) return
+
+    flushing = true
     try {
         const res = await fetch('/api/V1/analytics/pageviews/batch', {
             method: 'POST',
-            keepalive: true,
             headers: {
                 'Content-Type': 'application/json',
                 'X-Session-Id': getSessionId(),
             },
-            body: JSON.stringify(items),
+            body: JSON.stringify(items.slice(0, FLUSH_THRESHOLD)),
         })
         if (res.ok) {
-            writeQueue([])
+            // 发送成功：从队列移除已发送部分，重试计数清零
+            const sent = items.slice(0, FLUSH_THRESHOLD)
+            writeQueue(items.slice(FLUSH_THRESHOLD))
+            writeAttempts(0)
+            if (retryTimer) { clearTimeout(retryTimer); retryTimer = null }
+            return
         }
-        // 失败保留队列，下次再试
-    } catch { /* 静默 */ }
+    } catch { /* 请求失败，走重试 */ }
+
+    // 失败：最多重试 3 次（10s / 60s 后），3 次都失败丢历史存档
+    const attempts = readAttempts() + 1
+    if (attempts >= 3) {
+        archive(items.slice(0, FLUSH_THRESHOLD))
+        writeQueue(items.slice(FLUSH_THRESHOLD))
+        writeAttempts(0)
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null }
+    } else {
+        writeAttempts(attempts)
+        if (retryTimer) clearTimeout(retryTimer)
+        retryTimer = setTimeout(() => { retryTimer = null; flushQueue() }, attempts === 1 ? 10000 : 60000)
+    }
 }
 
 export default function PageViewTracker() {
     const pathname = usePathname()
     const lastPath = useRef<string>('')
 
-    // 入队：每次浏览一条；满 100 条立即冲刷
+    // 入队：每次浏览一条；满 100 条才发送
     useEffect(() => {
         if (!pathname || lastPath.current === pathname) return
         lastPath.current = pathname
@@ -90,34 +139,6 @@ export default function PageViewTracker() {
             flushQueue()
         }
     }, [pathname])
-
-    // 兜底定时冲刷：旧数据（>10 分钟）不滞留
-    useEffect(() => {
-        const timer = setInterval(() => {
-            const queue = readQueue()
-            if (queue.length === 0) return
-            if (queue.length >= FLUSH_THRESHOLD) {
-                flushQueue()
-                return
-            }
-            const oldest = queue[0]?.ts || 0
-            if (oldest > 0 && Date.now() - oldest > OLD_DATA_MS) {
-                flushQueue()
-            }
-        }, 60 * 1000)
-        return () => clearInterval(timer)
-    }, [])
-
-    // 页面关闭：剩余数据 keepalive 发掉
-    useEffect(() => {
-        const onHide = () => {
-            if (readQueue().length > 0) {
-                flushQueue()
-            }
-        }
-        window.addEventListener('pagehide', onHide)
-        return () => window.removeEventListener('pagehide', onHide)
-    }, [])
 
     return null
 }
