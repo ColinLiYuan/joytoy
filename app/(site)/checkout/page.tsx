@@ -47,6 +47,22 @@ function CheckoutContent() {
         userName: isLoggedIn ? getUserFullName() : ''
     });
 
+    // 结算进入埋点：落后端购物车操作日志（CHECKOUT_ENTER），静默失败不影响页面
+    useEffect(() => {
+        if (!isClient) return;
+        try {
+            const match = document.cookie.match(/(?:^|;\s*)CART_SESSION_ID=([^;]*)/);
+            fetch('/api/V1/checkout/enter', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(match ? { 'X-Session-Id': match[1] } : {}),
+                },
+            }).catch(() => { /* 静默 */ });
+        } catch { /* 静默 */ }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isClient]);
+
     useEffect(() => {
         const init = async () => {
             if (!isClient) return;
