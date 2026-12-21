@@ -7,10 +7,10 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-// 同 category-data：BACKEND_BASE_URL 优先（构建机直连后端，不走 Vercel 边缘）
+// 同 category-data：BACKEND_BASE_URL 优先，兜底生产后端直连（不走 Vercel 边缘）
 const BACKEND = process.env.BACKEND_BASE_URL
   || process.env.NEXT_PUBLIC_BACKEND_BASE_URL
-  || 'https://www.mythtoy.com';
+  || 'http://47.82.116.234:9359';
 
 const OUTPUT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
