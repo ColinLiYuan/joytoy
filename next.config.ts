@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
-// 后端 API 地址（从环境变量读取，用于 Next.js 代理配置）
-// 优先使用 NEXT_PUBLIC_BACKEND_BASE_URL（客户端可用）
-const backendUrl = process.env.NEXT_PUBLIC_BACKEND_BASE_URL || process.env.BACKEND_BASE_URL || 'http://localhost:9356';
+// 后端 API 地址（从环境变量读取，用于 Next.js 代理配置）。
+// 优先级：NEXT_PUBLIC_BACKEND_BASE_URL > BACKEND_BASE_URL > 生产后端直连兜底。
+// 兜底不再用 localhost（Vercel 构建机上无后端），未配 env 时也直连生产后端。
+const backendUrl = process.env.NEXT_PUBLIC_BACKEND_BASE_URL || process.env.BACKEND_BASE_URL || 'http://47.82.116.234:9359';
 
 // 🔍 构建时输出环境变量（调试用）
 console.log('\n🔧 [Build Time] Environment Variables:');
