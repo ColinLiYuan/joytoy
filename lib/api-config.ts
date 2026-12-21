@@ -13,8 +13,9 @@ export const SITE_HEADERS: Record<string, string> = process.env.NEXT_PUBLIC_SITE
     : {};
 
 export const BACKEND_CONFIG = {
-    // 客户端必须使用 NEXT_PUBLIC_ 前缀才能读取
-    baseURL: process.env.NEXT_PUBLIC_BACKEND_BASE_URL || process.env.BACKEND_BASE_URL || 'http://localhost:9356',
+    // 客户端必须使用 NEXT_PUBLIC_ 前缀才能读取；生产未配置时兜底直连生产后端
+    baseURL: process.env.NEXT_PUBLIC_BACKEND_BASE_URL || process.env.BACKEND_BASE_URL
+        || (process.env.NODE_ENV === 'development' ? 'http://localhost:9356' : 'http://47.82.116.234:9359'),
     timeout: 30000,
     defaultHeaders: {
         'Content-Type': 'application/json',

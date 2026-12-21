@@ -3,8 +3,9 @@
 
 import { cookies } from 'next/headers'
 
-// ✅ 服务端专用后端地址（不能带 NEXT_PUBLIC_）
-const BACKEND_URL = process.env.BACKEND_BASE_URL || 'http://localhost:9356';
+// ✅ 服务端专用后端地址（不能带 NEXT_PUBLIC_）；生产未配置时兜底直连生产后端
+const BACKEND_URL = process.env.BACKEND_BASE_URL
+    || (process.env.NODE_ENV === 'development' ? 'http://localhost:9356' : 'http://47.82.116.234:9359');
 
 /**
  * 从 Cookie 获取 Access Token

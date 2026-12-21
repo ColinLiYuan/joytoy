@@ -4,7 +4,8 @@
 
 import { SITE_HEADERS } from '@/lib/api-config';
 
-const BACKEND_URL = process.env.BACKEND_BASE_URL || 'http://localhost:9356';
+const BACKEND_URL = process.env.BACKEND_BASE_URL
+    || (process.env.NODE_ENV === 'development' ? 'http://localhost:9356' : 'http://47.82.116.234:9359');
 
 export interface SiteEmailConfig {
     /** 客服邮箱（订单邮件模板展示） */

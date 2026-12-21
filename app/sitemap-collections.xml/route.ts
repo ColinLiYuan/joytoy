@@ -3,7 +3,8 @@
 
 import { NextResponse } from 'next/server'
 
-const BACKEND = process.env.NEXT_PUBLIC_BACKEND_BASE_URL || process.env.BACKEND_BASE_URL || 'http://localhost:9356';
+const BACKEND = process.env.NEXT_PUBLIC_BACKEND_BASE_URL || process.env.BACKEND_BASE_URL
+    || (process.env.NODE_ENV === 'development' ? 'http://localhost:9356' : 'http://47.82.116.234:9359');
 
 export async function GET() {
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mythtoy.com'
