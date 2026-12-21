@@ -7,9 +7,12 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-// 拉取地址优先级：NEXT_PUBLIC_BACKEND_BASE_URL > BACKEND_BASE_URL > 生产站（经 Next 代理）
-const BACKEND = process.env.NEXT_PUBLIC_BACKEND_BASE_URL
-  || process.env.BACKEND_BASE_URL
+// 拉取地址优先级：BACKEND_BASE_URL（构建机直连后端，不走 Vercel 边缘）> NEXT_PUBLIC_BACKEND_BASE_URL > 生产站。
+// 注意：Vercel 构建时必须配置 BACKEND_BASE_URL 指向后端直连地址
+// （如 http://47.82.116.234:9359）；走生产域名会经 Vercel 边缘代理，
+// 账号被暂停（402 Payment Required）时构建会失败。
+const BACKEND = process.env.BACKEND_BASE_URL
+  || process.env.NEXT_PUBLIC_BACKEND_BASE_URL
   || 'https://www.mythtoy.com';
 
 const OUTPUT = path.resolve(

@@ -7,8 +7,9 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const BACKEND = process.env.NEXT_PUBLIC_BACKEND_BASE_URL
-  || process.env.BACKEND_BASE_URL
+// 同 category-data：BACKEND_BASE_URL 优先（构建机直连后端，不走 Vercel 边缘）
+const BACKEND = process.env.BACKEND_BASE_URL
+  || process.env.NEXT_PUBLIC_BACKEND_BASE_URL
   || 'https://www.mythtoy.com';
 
 const OUTPUT = path.resolve(
