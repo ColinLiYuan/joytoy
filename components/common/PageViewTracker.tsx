@@ -4,9 +4,10 @@ import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 
 /**
- * 页面访问埋点（本地缓冲 + 满 100 条批量上报，降低 Vercel 函数调用）：
+ * 页面访问埋点（本地缓冲 + 批量上报，降低 Vercel 函数调用）：
  * - 每次浏览写入 localStorage 队列，不立即发请求
- * - 队列攒满 100 条才发送（无时间触发）
+ * - 队列攒满 100 条发送
+ * - 攒不满时兜底：队列最旧数据超过 24 小时 → 发送（每天最多一次左右）
  * - 发送失败自动重试，最多 3 次（10s / 60s 间隔）
  * - 3 次都失败：整批丢到历史存档（pvArchive），不再发送
  */
@@ -16,6 +17,7 @@ const ARCHIVE_KEY = 'pvArchive'
 const FLUSH_THRESHOLD = 100
 const MAX_QUEUE = 200
 const MAX_ARCHIVE = 500
+const STALE_MS = 24 * 60 * 60 * 1000
 
 interface PvItem {
     page: string
@@ -121,7 +123,7 @@ export default function PageViewTracker() {
     const pathname = usePathname()
     const lastPath = useRef<string>('')
 
-    // 入队：每次浏览一条；满 100 条才发送
+    // 入队：每次浏览一条；满 100 条发送
     useEffect(() => {
         if (!pathname || lastPath.current === pathname) return
         lastPath.current = pathname
@@ -137,8 +139,26 @@ export default function PageViewTracker() {
 
         if (queue.length >= FLUSH_THRESHOLD) {
             flushQueue()
+        } else {
+            maybeFlushStale()
         }
     }, [pathname])
+
+    // 兜底：攒不满 100 条时，队列里最旧数据超过 24 小时就发送（每天最多一次左右）
+    const maybeFlushStale = () => {
+        const queue = readQueue()
+        if (queue.length === 0) return
+        const oldest = queue[0]?.ts || 0
+        if (oldest > 0 && Date.now() - oldest > STALE_MS) {
+            flushQueue()
+        }
+    }
+
+    useEffect(() => {
+        const timer = setInterval(maybeFlushStale, 60 * 60 * 1000)
+        return () => clearInterval(timer)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
     return null
 }
