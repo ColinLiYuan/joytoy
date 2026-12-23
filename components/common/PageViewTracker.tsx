@@ -83,7 +83,7 @@ let flushing = false
 async function flushQueue() {
     if (flushing) return
     const items = readQueue()
-    if (items.length < FLUSH_THRESHOLD) return
+    if (items.length === 0) return
 
     flushing = true
     try {
