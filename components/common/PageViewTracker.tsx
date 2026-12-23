@@ -10,6 +10,7 @@ import { usePathname } from 'next/navigation'
  * - 攒不满时兜底：队列最旧数据超过 24 小时 → 发送（每天最多一次左右）
  * - 发送失败自动重试，最多 3 次（10s / 60s 间隔）
  * - 3 次都失败：整批丢到历史存档（pvArchive），不再发送
+ * 行为分析字段：durationMs（页面停留时长，离开时回填上一页）、utm_source/medium/campaign
  */
 const QUEUE_KEY = 'pvQueue'
 const ATTEMPTS_KEY = 'pvAttempts'
@@ -24,7 +25,15 @@ interface PvItem {
     referrer: string
     title: string
     ts: number
+    durationMs?: number
+    utmSource?: string
+    utmMedium?: string
+    utmCampaign?: string
 }
+
+/** 当前页面进入时间（模块级；离开时回填上一页停留时长） */
+let pageStartTs = 0
+let lastItemTs = 0
 
 function getSessionId(): string {
     if (typeof document === 'undefined') return ''
@@ -123,19 +132,44 @@ export default function PageViewTracker() {
     const pathname = usePathname()
     const lastPath = useRef<string>('')
 
-    // 入队：每次浏览一条；满 100 条发送
+    // 入队：每次浏览一条；回填上一页停留时长；满 100 条发送
     useEffect(() => {
         if (!pathname || lastPath.current === pathname) return
         lastPath.current = pathname
 
-        const queue = readQueue()
-        queue.push({
+        const now = Date.now()
+
+        // 回填上一页停留时长
+        if (pageStartTs > 0 && lastItemTs > 0) {
+            const queue = readQueue()
+            const prevIdx = queue.findIndex(i => i.ts === lastItemTs)
+            if (prevIdx >= 0 && queue[prevIdx].durationMs == null) {
+                queue[prevIdx] = { ...queue[prevIdx], durationMs: Math.max(0, now - pageStartTs) }
+                writeQueue(queue)
+            }
+        }
+
+        // UTM 参数
+        const searchParams = new URLSearchParams(window.location.search)
+        const utmSource = searchParams.get('utm_source') || undefined
+        const utmMedium = searchParams.get('utm_medium') || undefined
+        const utmCampaign = searchParams.get('utm_campaign') || undefined
+
+        const item: PvItem = {
             page: pathname,
             referrer: document.referrer || '',
             title: document.title || '',
-            ts: Date.now(),
-        })
+            ts: now,
+        }
+        if (utmSource) item.utmSource = utmSource
+        if (utmMedium) item.utmMedium = utmMedium
+        if (utmCampaign) item.utmCampaign = utmCampaign
+
+        const queue = readQueue()
+        queue.push(item)
         writeQueue(queue)
+        lastItemTs = now
+        pageStartTs = now
 
         if (queue.length >= FLUSH_THRESHOLD) {
             flushQueue()
@@ -158,6 +192,22 @@ export default function PageViewTracker() {
         const timer = setInterval(maybeFlushStale, 60 * 60 * 1000)
         return () => clearInterval(timer)
         // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    // 页面关闭：回填当前页停留时长（不发请求；数据随下次批量上报带出）
+    useEffect(() => {
+        const onHide = () => {
+            if (pageStartTs <= 0 || lastItemTs <= 0) return
+            const now = Date.now()
+            const queue = readQueue()
+            const idx = queue.findIndex(i => i.ts === lastItemTs)
+            if (idx >= 0 && queue[idx].durationMs == null) {
+                queue[idx] = { ...queue[idx], durationMs: Math.max(0, now - pageStartTs) }
+                writeQueue(queue)
+            }
+        }
+        window.addEventListener('pagehide', onHide)
+        return () => window.removeEventListener('pagehide', onHide)
     }, [])
 
     return null
