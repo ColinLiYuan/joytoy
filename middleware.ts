@@ -120,8 +120,33 @@ const gonePrefixes = [
 
 export async function middleware(request: NextRequest) {
     const { pathname, searchParams } = request.nextUrl;
-    
-    // 0. 跳过 API 路由和静态资源
+
+    // 0. 埋点请求边缘直连后端：不经过 serverless 函数（不消耗 Fluid CPU），数据实时落服务器
+    if (pathname.startsWith('/api/V1/analytics/')) {
+        const backend = process.env.NEXT_PUBLIC_BACKEND_BASE_URL
+            || process.env.BACKEND_BASE_URL
+            || 'http://47.82.116.234:9359';
+        const target = `${backend}${pathname}${request.nextUrl.search}`;
+        const headers = new Headers(request.headers);
+        headers.set('Host', new URL(backend).host);
+        headers.delete('accept-encoding');
+        headers.delete('content-length');
+        try {
+            const res = await fetch(target, {
+                method: request.method,
+                headers,
+                body: request.method === 'GET' || request.method === 'HEAD'
+                    ? undefined
+                    : await request.text(),
+                redirect: 'manual',
+            });
+            return new NextResponse(res.body, { status: res.status, headers: res.headers });
+        } catch {
+            return NextResponse.json({ success: false, message: 'analytics proxy error' }, { status: 502 });
+        }
+    }
+
+    // 1. 跳过其他 API 路由和静态资源
     if (pathname.startsWith('/api/') || pathname.startsWith('/_next/')) {
         return NextResponse.next();
     }
@@ -186,15 +211,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
 }
 
-// Config 主要是为了性能，让 Middleware 只在特定路径触发
+// Config 主要是为了性能，让 Middleware 只在特定路径触发：
+// 1) 埋点接口（边缘直连后端）；2) 页面路径（301/410 等重定向）；其他 /api 不经过
 export const config = {
     matcher: [
-        /*
-         * 匹配所有请求路径，除了：
-         * 1. /api/ (API 路由)
-         * 2. /_next/ (Next.js 内部资源)
-         * 3. 静态文件和图片
-         */
+        '/api/V1/analytics/:path*',
         '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
     ],
 }
