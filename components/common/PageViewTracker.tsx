@@ -95,24 +95,28 @@ async function flushQueue() {
     if (items.length === 0) return
 
     flushing = true
+    let ok = false
     try {
         const res = await fetch('/api/V1/analytics/pageviews/batch', {
             method: 'POST',
+            keepalive: true,
             headers: {
                 'Content-Type': 'application/json',
                 'X-Session-Id': getSessionId(),
             },
             body: JSON.stringify(items.slice(0, FLUSH_THRESHOLD)),
         })
-        if (res.ok) {
-            // 发送成功：从队列移除已发送部分，重试计数清零
-            const sent = items.slice(0, FLUSH_THRESHOLD)
-            writeQueue(items.slice(FLUSH_THRESHOLD))
-            writeAttempts(0)
-            if (retryTimer) { clearTimeout(retryTimer); retryTimer = null }
-            return
-        }
+        ok = res.ok
     } catch { /* 请求失败，走重试 */ }
+
+    if (ok) {
+        // 发送成功：从队列移除已发送部分，重试计数清零
+        writeQueue(items.slice(FLUSH_THRESHOLD))
+        writeAttempts(0)
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null }
+        flushing = false
+        return
+    }
 
     // 失败：最多重试 3 次（10s / 60s 后），3 次都失败丢历史存档
     const attempts = readAttempts() + 1
@@ -126,6 +130,7 @@ async function flushQueue() {
         if (retryTimer) clearTimeout(retryTimer)
         retryTimer = setTimeout(() => { retryTimer = null; flushQueue() }, attempts === 1 ? 10000 : 60000)
     }
+    flushing = false
 }
 
 export default function PageViewTracker() {
@@ -194,7 +199,8 @@ export default function PageViewTracker() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
-    // 页面关闭：回填当前页停留时长（不发请求；数据随下次批量上报带出）
+    // 页面关闭：回填当前页停留时长，并用 keepalive 把本次会话数据发出去
+    // （一次会话一个请求；数据当天可见，不用等攒满 100 条）
     useEffect(() => {
         const onHide = () => {
             if (pageStartTs <= 0 || lastItemTs <= 0) return
@@ -205,9 +211,11 @@ export default function PageViewTracker() {
                 queue[idx] = { ...queue[idx], durationMs: Math.max(0, now - pageStartTs) }
                 writeQueue(queue)
             }
+            flushQueue()
         }
         window.addEventListener('pagehide', onHide)
         return () => window.removeEventListener('pagehide', onHide)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
     return null
