@@ -23,11 +23,41 @@ interface PvItem {
 function getSessionId(): string {
     if (typeof document === 'undefined') return ''
     try {
+        // 优先购物车会话（httpOnly，购物车操作后才有）
         const match = document.cookie.match(/(?:^|;\s*)CART_SESSION_ID=([^;]*)/)
-        return match ? match[1] : ''
+        if (match) return match[1]
+        // 兜底：自生成稳定会话 ID，存非 httpOnly cookie（30 天），保证纯浏览也有唯一会话
+        const fallback = document.cookie.match(/(?:^|;\s*)ANALYTICS_SESSION_ID=([^;]*)/)
+        if (fallback) return fallback[1]
+        const id = 'sess_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 9)
+        document.cookie = `ANALYTICS_SESSION_ID=${id}; max-age=2592000; path=/; sameSite=lax`
+        return id
     } catch {
         return ''
     }
+}
+
+function getAccessToken(): string | null {
+    if (typeof window === 'undefined') return null
+    try {
+        const local = localStorage.getItem('accessToken')
+        if (local) return local
+        const m = document.cookie.match(/(?:^|;\s*)accessToken=([^;]*)/)
+        return m ? decodeURIComponent(m[1]) : null
+    } catch {
+        return null
+    }
+}
+
+/** 埋点请求头：会话 ID +（登录态）账号令牌——登录后行为按账号归属 */
+function trackingHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Session-Id': getSessionId(),
+    }
+    const token = getAccessToken()
+    if (token) headers['Authorization'] = `Bearer ${token}`
+    return headers
 }
 
 async function sendOne(item: PvItem) {
@@ -35,10 +65,7 @@ async function sendOne(item: PvItem) {
         await fetch('/api/V1/analytics/pageview', {
             method: 'POST',
             keepalive: true,
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Session-Id': getSessionId(),
-            },
+            headers: trackingHeaders(),
             body: JSON.stringify(item),
         })
     } catch { /* 静默 */ }
@@ -90,10 +117,7 @@ async function flushLegacyQueues() {
         await fetch('/api/V1/analytics/pageviews/batch', {
             method: 'POST',
             keepalive: true,
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Session-Id': getSessionId(),
-            },
+            headers: trackingHeaders(),
             body: JSON.stringify(merged),
         })
     } catch { /* 静默 */ }
