@@ -199,8 +199,7 @@ export default function PageViewTracker() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
-    // 页面关闭：回填当前页停留时长，并用 keepalive 把本次会话数据发出去
-    // （一次会话一个请求；数据当天可见，不用等攒满 100 条）
+    // 页面关闭：只回填当前页停留时长（不发请求；数据随满 100 条 / 超 24 小时批量发出）
     useEffect(() => {
         const onHide = () => {
             if (pageStartTs <= 0 || lastItemTs <= 0) return
@@ -211,11 +210,9 @@ export default function PageViewTracker() {
                 queue[idx] = { ...queue[idx], durationMs: Math.max(0, now - pageStartTs) }
                 writeQueue(queue)
             }
-            flushQueue()
         }
         window.addEventListener('pagehide', onHide)
         return () => window.removeEventListener('pagehide', onHide)
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
     return null
