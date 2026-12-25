@@ -147,16 +147,27 @@ export default function PageViewTracker() {
         pageStartTs = now
     }, [pathname])
 
-    // 页面关闭：发当前页（带停留时长）
+    // 页面关闭/切走：发当前页（带停留时长）。
+    // pagehide 之外再挂 visibilitychange（hidden）兜底——直接关标签页、切后台时
+    // pagehide 不一定触发，hidden 更可靠；双保险保证单页访问也能记到统计。
     useEffect(() => {
-        const onHide = () => {
+        const flushPending = () => {
             if (!pending) return
             const item = { ...pending, durationMs: Math.max(0, Date.now() - pageStartTs) }
             pending = null
             sendOne(item)
         }
-        window.addEventListener('pagehide', onHide)
-        return () => window.removeEventListener('pagehide', onHide)
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') {
+                flushPending()
+            }
+        }
+        window.addEventListener('pagehide', flushPending)
+        document.addEventListener('visibilitychange', onVisibility)
+        return () => {
+            window.removeEventListener('pagehide', flushPending)
+            document.removeEventListener('visibilitychange', onVisibility)
+        }
     }, [])
 
     return null
